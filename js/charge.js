@@ -38,26 +38,134 @@ $(document).ready(function () {
 
     $('#magicCharge').prop('checked', false);
     $('#nonCreditMTN').prop('checked', false);
-    $('#wimax').prop('checked', false);
     $(".count .count-value").val("1");
     $(".price-value-container .price-value").html(selectedValue);
     $(".price-value-container .price-unit").html("تومان");
 
+    /*
+    * Direct charge (TopUp) and charge card (PIN) amounts.
+    * They come from operatorsChargeRange in the initializeDataCategorizedFormat response
+    * on every page load, so price changes need no script update.
+    * This block is identical in all chargereseller shop scripts.
+    */
+    var chargeRange = null;
+
+    //Store charge amounts received from the webservice; false if they are missing or malformed
+    function setChargeRange(range) {
+        if (range && $.isPlainObject(range.topUp) && $.isPlainObject(range.pin)) {
+            chargeRange = range;
+            return true;
+        }
+        return false;
+    }
+
+    //Map a form type (MTN, MTN#, RTL!, MCI, ...) to the operator key used by the price data
+    function chargeOperator(type) {
+        type = (type || '').toUpperCase();
+        if (type.indexOf('MTN') === 0) return 'MTN';
+        if (type.indexOf('RTL') === 0) return 'RTL';
+        if (type.indexOf('MCI') === 0) return 'MCI';
+        return '';
+    }
+
+    function toAmountList(list) {
+        var amounts = [];
+        $.each($.isArray(list) ? list : [], function (i, amount) {
+            amount = parseInt(amount, 10);
+            if (!isNaN(amount) && $.inArray(amount, amounts) === -1) {
+                amounts.push(amount);
+            }
+        });
+        return amounts.sort(function (a, b) {
+            return a - b;
+        });
+    }
+
+    //Fixed TopUp amounts of an operator
+    function getTopUpAmounts(type) {
+        var config = chargeRange ? chargeRange.topUp[chargeOperator(type)] : null;
+        return toAmountList(config ? config.amountList : []);
+    }
+
+    //Allowed range of a custom TopUp amount for an operator
+    function getTopUpRange(type) {
+        var config = (chargeRange ? chargeRange.topUp[chargeOperator(type)] : null) || {};
+        var list = toAmountList(config.amountList);
+        var range = config.amountRange || {};
+        var min = parseInt(range.min, 10), max = parseInt(range.max, 10);
+        return {
+            "min": isNaN(min) ? (list.length ? list[0] : 0) : min,
+            "max": isNaN(max) ? (list.length ? list[list.length - 1] : 0) : max
+        };
+    }
+
+    //Step of the custom TopUp amount slider (5,000 Toman)
+    function getTopUpStep(type) {
+        return 5000;
+    }
+
+    //Charge card (PIN) amounts of an operator
+    function getPinAmounts(type) {
+        return toAmountList(chargeRange ? chargeRange.pin[chargeOperator(type)] : []);
+    }
+
+    function formatAmount(amount) {
+        return String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    //Validate a TopUp / PIN amount; returns an error message, or '' if it is valid
+    function checkChargeAmount(kind, type, amount, isCustom) {
+        if (!chargeRange) {
+            return 'اطلاعات مبالغ شارژ دریافت نشد. لطفاً بعداً مراجعه نمایید.';
+        }
+        amount = Number(amount);
+        if (kind === 'PIN') {
+            return $.inArray(amount, getPinAmounts(type)) === -1 ? 'لطفا مبلغ کارت شارژ را انتخاب کنید.' : '';
+        }
+        if (isCustom) {
+            var range = getTopUpRange(type);
+            if (!amount || amount % 1 !== 0 || amount < range.min || amount > range.max) {
+                return 'مبلغ وارد شده میبایست بین ' + formatAmount(range.min) + ' و ' + formatAmount(range.max) + ' تومان باشد.';
+            }
+            if (chargeOperator(type) === 'MCI' && amount % 100 !== 0) {
+                return 'مبلغ دلخواه برای همراه اول باید مضربی از ۱۰۰ تومان باشد.';
+            }
+            return '';
+        }
+        return $.inArray(amount, getTopUpAmounts(type)) === -1 ? 'مبلغ انتخاب شده برای این اپراتور معتبر نیست. لطفا مبلغ شارژ را مجددا انتخاب کنید.' : '';
+    }
+
+    var renderedChargeAmounts = '';
+
+    //Fill the amount options with the amounts of the selected service and operator
+    function renderChargeAmounts() {
+        if (!chargeRange || jQuery.inArray(selectedMenu, ['pin', 'topup']) == -1) {
+            return;
+        }
+        var key = selectedMenu + '-' + chargeOperator(selectedOperator);
+        if (key == renderedChargeAmounts) {
+            return;
+        }
+        renderedChargeAmounts = key;
+        var amounts = selectedMenu == 'pin' ? getPinAmounts(selectedOperator) : getTopUpAmounts(selectedOperator);
+        var container = $('.' + selectedMenu + '.types-container .charge-type-container').empty();
+        $.each(amounts, function (i, amount) {
+            container.append('<label class="charge-type" value="' + amount + '"><input type="radio" name="radio-' + selectedMenu + '" value="' + amount + '"' + (i == 0 ? ' checked="checked"' : '') + '><p>' + formatAmount(amount) + ' تومانی</p></label>');
+        });
+        container.append('<div class="clear"></div>');
+        $('.' + selectedMenu + ' .price-value-container .price-unit').html('تومان');
+        $('#dataAmount').val(amounts.length ? amounts[0] : '');
+        setAmounts();
+    }
+
     function startup() {
         if (selectedOperator == 'MTN') {
-            $('label[for=magicCharge]').text('شارژ شگفت انگیز');
-            $('#magicCharge').prop('disabled', false);
+            $('#magicCharge').prop('disabled', true);
             $('#magicCharge').attr('checked', false);
             $('#nonCreditMTN').prop('disabled', false);
             $('#nonCreditMTN').attr('checked', false);
-            $('#wimax').prop('disabled', false);
-            $('#wimax').attr('checked', false);
-            $('.magic-charge').show();
+            $('.magic-charge').hide();
             $('.non-credit-mtn').show();
-            $('.wimax').show();
-            if ($('#magicCharge').is(':checked')) {
-                selectedOperator = 'MTN!';
-            }
             if ($('#nonCreditMTN').is(':checked')) {
                 selectedOperator = 'MTN#';
             }
@@ -69,14 +177,12 @@ $(document).ready(function () {
             $('#nonCreditMTN').attr('checked', false);
             $('.non-credit-mtn').hide();
             $('.magic-charge').show();
-            $('.wimax').hide();
             if ($('#magicCharge').is(':checked')) {
                 selectedOperator = 'RTL!';
             }
         } else if (selectedOperator == 'MCI') {
             $('.magic-charge').hide();
             $('.non-credit-mtn').hide();
-            $('.wimax').hide();
             $('#magicCharge').prop('disabled', true);
             $('#magicCharge').attr('checked', false);
             $('#nonCreditMTN').prop('disabled', true);
@@ -85,6 +191,7 @@ $(document).ready(function () {
 
         $('#dataChargeKind').val(selectedMenu);
         $('#dataType').val(selectedOperator);
+        renderChargeAmounts();
     }
 
     startup();
@@ -95,25 +202,9 @@ $(document).ready(function () {
         $('#magicCharge').attr('checked', false);
         $('#nonCreditMTN').prop('disabled', true);
         $('#nonCreditMTN').attr('checked', false);
-        $('#wimax').prop('disabled', true);
-        $('#wimax').attr('checked', false);
     }
 
     $('input#magicCharge').change(function () {
-        if (selectedOperator == 'MTN' || selectedOperator == 'MTN!' || selectedOperator == 'MTN#') {
-            if ($(this).is(':checked')) {
-                selectedOperator = 'MTN!';
-                $('#nonCreditMTN').prop('disabled', true);
-                $('#nonCreditMTN').attr('checked', false);
-                $('#wimax').prop('disabled', true);
-                $('#wimax').attr('checked', false);
-            } else {
-                $('#nonCreditMTN').prop('disabled', false);
-                $('#wimax').prop('disabled', false);
-                selectedOperator = 'MTN';
-            }
-            $("input[name='data[type]']").val(selectedOperator);
-        }
 
         if (selectedOperator == 'RTL' || selectedOperator == 'RTL!') {
             if ($(this).is(':checked')) {
@@ -125,32 +216,10 @@ $(document).ready(function () {
         }
     });
     $('input#nonCreditMTN').change(function () {
-        if (selectedOperator == 'MTN' || selectedOperator == 'MTN!' || selectedOperator == 'MTN#') {
+        if (selectedOperator == 'MTN' || selectedOperator == 'MTN#') {
             if ($(this).is(':checked')) {
                 selectedOperator = 'MTN#';
-                $('#magicCharge').prop('disabled', true);
-                $('#magicCharge').attr('checked', false);
-                $('#wimax').prop('disabled', true);
-                $('#wimax').attr('checked', false);
             } else {
-                $('#magicCharge').prop('disabled', false);
-                $('#wimax').prop('disabled', false);
-                selectedOperator = 'MTN';
-            }
-            $("input[name='data[type]']").val(selectedOperator);
-        }
-    });
-    $('input#wimax').change(function () {
-        if (selectedOperator == 'WiMax' || selectedOperator == 'MTN') {
-            if ($(this).is(':checked')) {
-                selectedOperator = 'WiMax';
-                $('#magicCharge').prop('disabled', true);
-                $('#magicCharge').attr('checked', false);
-                $('#nonCreditMTN').prop('disabled', true);
-                $('#nonCreditMTN').attr('checked', false);
-            } else {
-                $('#magicCharge').prop('disabled', false);
-                $('#nonCreditMTN').prop('disabled', false);
                 selectedOperator = 'MTN';
             }
             $("input[name='data[type]']").val(selectedOperator);
@@ -173,8 +242,6 @@ $(document).ready(function () {
                 $('input#magicCharge').prop('disabled', false);
                 $('input#nonCreditMTN').prop('checked', false);
                 $('input#nonCreditMTN').prop('disabled', false);
-                $('input#wimax').prop('checked', false);
-                $('input#wimax').prop('disabled', false);
             }
             $('.buy').removeClass().addClass("buy" + " " + $(this).data('type'));
             $('.buy.' + selectedMenu + ' .types-container').hide();
@@ -248,7 +315,6 @@ $(document).ready(function () {
         if (selectedMenu != 'internet-package') {
             $('#magicCharge').prop('checked', false);
             $('#nonCreditMTN').prop('checked', false);
-            $('#wimax').prop('checked', false);
         } else {
             $(".buy.internet-package .types").css({"background-color": "#469541"});
             $('.internet-package').find('.types-cover').hide();
@@ -344,7 +410,7 @@ $(document).ready(function () {
             count = $(".count .count-value").val();
         }
 
-        if (jQuery.inArray(selectedMenu, ['pin', 'topup', 'wimax']) > -1) {
+        if (jQuery.inArray(selectedMenu, ['pin', 'topup']) > -1) {
             var price = $('input[name=radio-' + selectedMenu + ']:checked').val() * count;
         } else if (selectedMenu == 'internet-package') {
             var price = $('#InternetPackageTypes').find('option:selected').data('price');
@@ -664,7 +730,7 @@ $(document).ready(function () {
         if (selectedMenu == 'topup') {
             if (!isTarabord) {
                 if (cellphone.length == 11 && !isNaN(cellphone) && jQuery.inArray(cellphone.substr(0, 3), ['090', '091', '092', '093', '099']) !== -1) {
-                    if (selectedOperator == 'MTN' || selectedOperator == 'MTN!') {
+                    if (selectedOperator == 'MTN') {
                         if (jQuery.inArray(cellphone.substring(0, 3), ['093', '090']) == -1) {
                             cellphoneFormatCheck = false;
                         }
@@ -906,6 +972,14 @@ $(document).ready(function () {
             $(".informations .mail").css("margin-top", "20px");
         }
 
+        if (emptyCheck && jQuery.inArray(selectedMenu, ['pin', 'topup']) > -1) {
+            var amountError = checkChargeAmount(selectedMenu == 'pin' ? 'PIN' : 'TopUp', selectedOperator, $('#dataAmount').val(), false);
+            if (amountError !== '') {
+                dialogue(amountError, 'خطا');
+                amountCheck = false;
+            }
+        }
+
         if (emptyCheck && cellphoneCheck && emailCheck && amountCheck && cellphoneFormatCheck) {
             sendForm = true;
         } else {
@@ -922,8 +996,6 @@ $(document).ready(function () {
         e.preventDefault();
         var action = '';
         if (selectedMenu == 'topup') {
-            action = 'topup';
-        } else if (selectedMenu == 'wimax') {
             action = 'topup';
         } else if (selectedMenu == 'internet-package') {
             action = 'internetRecharge';
@@ -995,11 +1067,18 @@ $(document).ready(function () {
         dataType: 'jsonp',
         crossDomain: true,
         success: function (data) {
+            if (!setChargeRange(data.operatorsChargeRange)) {
+                $(".load div:first-child").hide();
+                $(".load div:last-child").show();
+                $(".load div:last-child p").html("در حال حاضر امکان برقراری ارتباط با سرور وجود ندارد. (خطا: اطلاعات مبالغ شارژ دریافت نشد)<br>لطفاً بعداً مراجعه نمایید.");
+                return;
+            }
             products = data.products
             $('.support-number').html(data.support.phone || '');
             $('.support-email').html(data.support.email || '');
             paymentGateways = data.paymentGateways;
             $(".load").fadeOut();
+            renderChargeAmounts();
             initialize();
         },
         error: function (e) {

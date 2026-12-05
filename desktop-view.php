@@ -99,26 +99,6 @@
 						<div class="topup types-container">
 							<p>انتخاب نوع شارژ</p>
 							<div class="charge-type-container">
-								<label class="charge-type" value="1000">
-									<input type="radio" name="radio-topup" checked="checked" value="1000"></input>
-									<p>1000 تومانی</p>
-								</label>
-								<label class="charge-type" value="2000">
-									<input type="radio" name="radio-topup" value="2000"></input>
-									<p>2000 تومانی</p>
-								</label>
-								<label class="charge-type" value="5000">
-									<input type="radio" name="radio-topup" value="5000"></input>
-									<p>5000 تومانی</p>
-								</label>
-								<label class="charge-type" value="10000">
-									<input type="radio" name="radio-topup" value="10000"></input>
-									<p>10000 تومانی</p>
-								</label>
-								<label class="charge-type" value="20000">
-									<input type="radio" name="radio-topup" value="20000"></input>
-									<p>20000 تومانی</p>
-								</label>
 								<div class="clear"></div>
 							</div>
 							<div class="price-container">
@@ -133,40 +113,16 @@
 							</div>
 							<div class="magic-charge">
 								<input value="1" id="magicCharge" name="data[Magic]" type="checkbox">
-								<label for="magicCharge">شارژ شگفت انگیز</label> 
+								<label for="magicCharge">شارژ شورانگیز</label> 
 							</div>
 							<div class="non-credit-mtn">
 								<input value="1" id="nonCreditMTN" name="data[NonCreditMTN]" type="checkbox">
 								<label for="nonCreditMTN">قبض (شارژ) دائمی ایرانسل</label>
 							</div>
-							<div class="wimax">
-								<input value="wimax" id="wimax" name="data[wimax]" type="checkbox">
-								<label for="wimax">شارژ وایمکس</label>
-							</div>
 						</div>
 						<div class="pin types-container">
 							<p>انتخاب نوع و تعداد کارت شارژ</p>
 							<div class="charge-type-container">
-								<label class="charge-type" value="1000">
-									<input type="radio" name="radio-pin" checked="checked" value="1000"></input>
-									<p>1000 تومانی</p>
-								</label>
-								<label class="charge-type" value="2000">
-									<input type="radio" name="radio-pin" value="2000"></input>
-									<p>2000 تومانی</p>
-								</label>
-								<label class="charge-type" value="5000">
-									<input type="radio" name="radio-pin" value="5000"></input>
-									<p>5000 تومانی</p>
-								</label>
-								<label class="charge-type" value="10000">
-									<input type="radio" name="radio-pin" value="10000"></input>
-									<p>10000 تومانی</p>
-								</label>
-								<label class="charge-type" value="20000">
-									<input type="radio" name="radio-pin" value="20000"></input>
-									<p>20000 تومانی</p>
-								</label>
 								<div class="clear"></div>
 							</div>
 							<div class="count-container">
@@ -452,7 +408,7 @@
 			</a>
 			<script type='text/javascript' src='js/jquery-3.2.1.min.js'></script>
 			<script type='text/javascript' src='js/sweetalert2.js'></script>
-			<script type='text/javascript' src='js/charge.js?v=1.2'></script>
+			<script type='text/javascript' src='js/charge.js?v=1.3'></script>
 			<script type='text/javascript' src='js/jquery.cookie.js'></script>
 			<script type='text/javascript' src='js/jquery.qtip.min.js'></script>
 			<script type="text/javascript" src="https://cdn.zarinpal.com/zarinak/v1/checkout.js"></script>
